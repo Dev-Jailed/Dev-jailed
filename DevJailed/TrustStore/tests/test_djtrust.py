@@ -1,7 +1,9 @@
 """Tests for DevJailed offline TrustStore generation and verification."""
 import hashlib
 import importlib.util
+import json
 import plistlib
+import tempfile
 import unittest
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -40,6 +42,38 @@ class TrustStoreTests(unittest.TestCase):
         other = ec.generate_private_key(ec.SECP256R1())
         with self.assertRaises(djtrust.TrustStoreError):
             djtrust.verify_envelope(self.make_envelope(key), other.public_key())
+
+    def test_rejects_off_curve_signing_key(self):
+        with self.assertRaisesRegex(djtrust.TrustStoreError, "not a valid point"):
+            djtrust.validate_raw_public_key(b"\\x04" + bytes(64), "bad-key")
+
+    def test_load_config_preserves_tss_keys(self):
+        rom_key = ec.generate_private_key(ec.SECP256R1())
+        tss_key = ec.generate_private_key(ec.SECP256R1())
+        config = {
+            "version": 2,
+            "keys": [{"name": "ROM", "publicKey": djtrust.raw_public_key(rom_key.public_key()).hex()}],
+            "tss": [{"name": "TSS", "publicKey": djtrust.raw_public_key(tss_key.public_key()).hex()}],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "store.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            body = djtrust.load_config(path)
+        self.assertEqual(len(body["tss"]), 1)
+        self.assertEqual(body["tss"][0]["name"], "TSS")
+
+    def test_rejects_malformed_tss_key(self):
+        rom_key = ec.generate_private_key(ec.SECP256R1())
+        config = {
+            "version": 1,
+            "keys": [{"name": "ROM", "publicKey": djtrust.raw_public_key(rom_key.public_key()).hex()}],
+            "tss": [{"name": "bad", "publicKey": (b"\\x04" + bytes(64)).hex()}],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "store.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with self.assertRaisesRegex(djtrust.TrustStoreError, "not a valid point"):
+                djtrust.load_config(path)
 
 
 if __name__ == "__main__":
