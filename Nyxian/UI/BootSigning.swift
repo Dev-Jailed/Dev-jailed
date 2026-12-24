@@ -33,7 +33,7 @@ struct BootSigningIdentity {
 func currentBootSigningIdentity() throws -> BootSigningIdentity {
     guard let certificate = NXBootSigningCertificateData(),
           let profile = NXBootSigningProfileData() else {
-        throw NSError(domain: "org.emexlabs.nyxian.boot-signing", code: 1, userInfo: [NSLocalizedDescriptionKey: "Import the certificate matching Nyxian's embedded provisioning profile before continuing."])
+        throw NSError(domain: "org.emexlabs.nyxian.boot-signing", code: 1, userInfo: [NSLocalizedDescriptionKey: "Import the certificate matching DevJailed's embedded provisioning profile before continuing."])
     }
     
     let password = NXBootSigningCertificatePassword() ?? ""
@@ -172,7 +172,7 @@ final class BootSigningImportController: NSObject, UIDocumentPickerDelegate {
                 var validationError: NSError?
                 guard let profile = NXBootSigningProfileData(),
                       NXBootValidateSigningIdentity(data, pass, profile, Bundle.main.bundleIdentifier ?? "", Date(), &validationError) != nil else {
-                    throw validationError ?? NSError(domain: "org.emexlabs.nyxian.boot-signing", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not read embedded.mobileprovision from Nyxian.app. Check the installed ap bundle and file permissions, then try again."])
+                    throw validationError ?? NSError(domain: "org.emexlabs.nyxian.boot-signing", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not read embedded.mobileprovision from DevJailed.app. Check the installed ap bundle and file permissions, then try again."])
                 }
                 let defaults = UserDefaults.standard
                 let oldData = defaults.object(forKey: "LCCertificateData")
