@@ -38,6 +38,15 @@ def raw_public_key(key) -> bytes:
     return b"\x04" + numbers.x.to_bytes(32, "big") + numbers.y.to_bytes(32, "big")
 
 
+def validate_raw_public_key(public: bytes, label: str) -> None:
+    if not isinstance(public, bytes) or len(public) != 65 or public[0] != 4:
+        fail(f"{label}: publicKey must be a 65-byte uncompressed P-256 point")
+    try:
+        ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), public)
+    except ValueError:
+        fail(f"{label}: publicKey is not a valid point on P-256")
+
+
 def load_private(path: Path):
     try:
         key = serialization.load_pem_private_key(path.read_bytes(), password=None)
@@ -126,8 +135,9 @@ def load_config(path: Path) -> dict:
             public = bytes.fromhex(entry["publicKey"])
         except (KeyError, TypeError, ValueError):
             fail(f"{entry.get('name', 'key')}: publicKey must be 130 hex characters")
-        if len(public) != 65 or public[0] != 4 or public in seen:
-            fail(f"{entry['name']}: publicKey must be a unique uncompressed P-256 key")
+        validate_raw_public_key(public, entry["name"])
+        if public in seen:
+            fail(f"{entry['name']}: publicKey must be unique")
         seen.add(public)
         item = {"name": entry["name"], "publicKey": public}
         if "roms" in entry:
@@ -162,11 +172,29 @@ def load_config(path: Path) -> dict:
                 fail("revoked.boot must be boolean")
             entry["boot"] = item["boot"]
         revocations.append(entry)
+    tss = body.get("tss", [])
+    if not isinstance(tss, list) or len(tss) > MAX_KEYS:
+        fail(f"tss must be a list with at most {MAX_KEYS} entries")
+    tss_entries = []
+    tss_seen = set()
+    for item in tss:
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not item["name"].strip():
+            fail("each TSS key needs a non-empty name")
+        try:
+            public = bytes.fromhex(item["publicKey"])
+        except (KeyError, TypeError, ValueError):
+            fail(f"{item.get('name', 'TSS key')}: publicKey must be 130 hex characters")
+        validate_raw_public_key(public, item["name"])
+        if public in tss_seen:
+            fail(f"{item['name']}: TSS publicKey must be unique")
+        tss_seen.add(public)
+        tss_entries.append({"name": item["name"], "publicKey": public})
     return {
         "format": 1,
         "version": body["version"],
         "keys": normalized,
         "revoked": revocations,
+        "tss": tss_entries,
     }
 
 
@@ -196,8 +224,36 @@ def verify_envelope(data: bytes, public_key) -> dict:
     body = plistlib.loads(payload)
     if not isinstance(body, dict) or body.get("format") != 1 or type(body.get("version")) is not int:
         fail("TrustStore payload is malformed")
-    if not isinstance(body.get("keys"), list) or not 1 <= len(body["keys"]) <= MAX_KEYS:
+    keys = body.get("keys")
+    if not isinstance(keys, list) or not 1 <= len(keys) <= MAX_KEYS:
         fail("TrustStore payload has an invalid signing key list")
+    seen = set()
+    for entry in keys:
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str) or not entry["name"].strip():
+            fail("TrustStore payload contains a malformed signing key")
+        public = entry.get("publicKey")
+        validate_raw_public_key(public, entry["name"])
+        if public in seen:
+            fail("TrustStore payload contains duplicate signing keys")
+        seen.add(public)
+        if "roms" in entry and (not isinstance(entry["roms"], list) or not entry["roms"] or
+                                any(not isinstance(value, str) or value.count(".") < 1 or value.startswith(".") or value.endswith(".") for value in entry["roms"])):
+            fail(f"{entry['name']}: malformed ROM allowlist")
+        if "tss" in entry and type(entry["tss"]) is not bool:
+            fail(f"{entry['name']}: tss must be boolean")
+    revoked = body.get("revoked", [])
+    if not isinstance(revoked, list) or len(revoked) > MAX_REVOKED or any(
+        not isinstance(item, dict) or not isinstance(item.get("digest"), bytes) or len(item["digest"]) != 32 or
+        ("boot" in item and type(item["boot"]) is not bool) for item in revoked
+    ):
+        fail("TrustStore payload has an invalid revocation list")
+    tss = body.get("tss", [])
+    if not isinstance(tss, list) or len(tss) > MAX_KEYS:
+        fail("TrustStore payload has an invalid TSS key list")
+    for entry in tss:
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str) or not entry["name"].strip():
+            fail("TrustStore payload contains a malformed TSS key")
+        validate_raw_public_key(entry.get("publicKey"), entry["name"])
     return body
 
 
