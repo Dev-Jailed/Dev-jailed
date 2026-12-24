@@ -102,6 +102,7 @@ static const unsigned char NXTrustStoreRootKeys[1][65] = {{
     {{ {values} }},
 }};
 #endif /* NXTRUSTSTOREROOTKEYS_H */
+"""
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(header, encoding="utf-8")
 
