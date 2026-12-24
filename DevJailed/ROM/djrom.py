@@ -33,7 +33,7 @@ def valid_identifier(value: object) -> bool:
 
 
 def safe_relative_path(value: object) -> bool:
-    if not isinstance(value, str) or not value or "\\\\" in value or value.startswith("/"):
+    if not isinstance(value, str) or not value or "\\" in value or value.startswith("/"):
         return False
     parts = value.split("/")
     return all(part not in ("", ".", "..") for part in parts)
