@@ -43,7 +43,39 @@ extern BOOL PEURLIsContainedIn(NSURL *candidate, NSURL *root);
 
 + (void)setCertificatePassword:(NSString *)certificatePassword
 {
-    [NSUserDefaults.standardUserDefaults setObject:certificatePassword forKey:@"LCCertificatePassword"];
+    [self storeCertificatePasswordSecurely:certificatePassword error:nil];
+}
+
++ (BOOL)storeCertificatePasswordSecurely:(NSString *)password error:(NSError **)error
+{
+    NSData *value = [(password ?: @"") dataUsingEncoding:NSUTF8StringEncoding];
+    NSDictionary *query = @{
+        (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"com.devjailed.boot-signing",
+        (__bridge id)kSecAttrAccount: @"certificate-password"
+    };
+    NSDictionary *attributes = @{
+        (__bridge id)kSecValueData: value,
+        (__bridge id)kSecAttrAccessible: (__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+    };
+    OSStatus status = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)attributes);
+    if(status == errSecItemNotFound)
+    {
+        NSMutableDictionary *item = [query mutableCopy];
+        [item addEntriesFromDictionary:attributes];
+        status = SecItemAdd((__bridge CFDictionaryRef)item, NULL);
+    }
+    if(status != errSecSuccess)
+    {
+        if(error)
+        {
+            *error = [NSError errorWithDomain:NSOSStatusErrorDomain code:status userInfo:@{NSLocalizedDescriptionKey: @"Could not securely save the certificate password in iOS Keychain."}];
+        }
+        return NO;
+    }
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"LCCertificatePassword"];
+    [NSUserDefaults.standardUserDefaults synchronize];
+    return YES;
 }
 
 + (NSData *)certificateData
@@ -53,7 +85,32 @@ extern BOOL PEURLIsContainedIn(NSURL *candidate, NSURL *root);
 
 + (NSString *)certificatePassword
 {
-    return [NSUserDefaults.standardUserDefaults objectForKey:@"LCCertificatePassword"];
+    NSDictionary *query = @{
+        (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"com.devjailed.boot-signing",
+        (__bridge id)kSecAttrAccount: @"certificate-password",
+        (__bridge id)kSecReturnData: @YES,
+        (__bridge id)kSecMatchLimit: (__bridge id)kSecMatchLimitOne
+    };
+    CFTypeRef result = NULL;
+    OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &result);
+    if(status == errSecSuccess && result)
+    {
+        NSData *data = CFBridgingRelease(result);
+        return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    }
+    if(status != errSecItemNotFound)
+    {
+        return nil;
+    }
+
+    // Migrate a legacy plaintext password only after Keychain confirms storage.
+    NSString *legacy = [NSUserDefaults.standardUserDefaults objectForKey:@"LCCertificatePassword"];
+    if(legacy && [self storeCertificatePasswordSecurely:legacy error:nil])
+    {
+        return legacy;
+    }
+    return nil;
 }
 
 + (NSData *)profileData
