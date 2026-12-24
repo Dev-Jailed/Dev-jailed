@@ -7,7 +7,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-MODULE = Path(__file__).resolve().parents[1] / "ROM" / "djrom.py"
+MODULE = Path(__file__).resolve().parents[1] / "djrom.py"
 SPEC = importlib.util.spec_from_file_location("djrom", MODULE)
 djrom = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(djrom)
