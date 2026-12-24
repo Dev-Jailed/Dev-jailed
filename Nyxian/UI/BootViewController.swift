@@ -2109,7 +2109,7 @@ private func recoveryShowReboot(recoveryController c: NXRecoveryViewController) 
 }
 
 func recoveryShowMenu(recoveryController: NXRecoveryViewController) {
-    let header = "Nyxian Recovery"
+    let header = "DevJailed Recovery"
     func page(_ title: String, items: [NXRecoveryItem]) -> NXRecoveryItem {
         NXRecoveryItem(title: title) { c in
             guard let c, !romIsBusy(c) else { return }
