@@ -45,7 +45,7 @@ class TrustStoreTests(unittest.TestCase):
 
     def test_rejects_off_curve_signing_key(self):
         with self.assertRaisesRegex(djtrust.TrustStoreError, "not a valid point"):
-            djtrust.validate_raw_public_key(b"\\x04" + bytes(64), "bad-key")
+            djtrust.validate_raw_public_key(bytes([4]) + bytes(64), "bad-key")
 
     def test_load_config_preserves_tss_keys(self):
         rom_key = ec.generate_private_key(ec.SECP256R1())
