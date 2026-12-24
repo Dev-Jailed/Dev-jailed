@@ -62,6 +62,24 @@ class TrustStoreTests(unittest.TestCase):
         self.assertEqual(len(body["tss"]), 1)
         self.assertEqual(body["tss"][0]["name"], "TSS")
 
+    def test_generated_root_header_preserves_license_and_key(self):
+        key = ec.generate_private_key(ec.SECP256R1())
+        public = djtrust.raw_public_key(key.public_key())
+        with tempfile.TemporaryDirectory() as directory:
+            header = Path(directory) / "NXTrustStoreRootKeys.h"
+            djtrust.write_root_header(public, header)
+            generated = header.read_text(encoding="utf-8")
+        self.assertIn("SPDX-License-Identifier: LicenseRef-EPSL-1.1", generated)
+        self.assertIn("#define NX_TRUSTSTORE_ROOT_KEY_COUNT 1", generated)
+        self.assertIn(", ".join(f"0x{byte:02x}" for byte in public), generated)
+
+    def test_rejects_empty_signing_key_list(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "store.json"
+            path.write_text(json.dumps({"version": 1, "keys": []}), encoding="utf-8")
+            with self.assertRaisesRegex(djtrust.TrustStoreError, "1..256 signing keys"):
+                djtrust.load_config(path)
+
     def test_rejects_malformed_tss_key(self):
         rom_key = ec.generate_private_key(ec.SECP256R1())
         config = {
