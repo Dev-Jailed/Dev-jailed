@@ -1,0 +1,36 @@
+name: DevJailed ROM tools
+
+on:
+  push:
+    branches:
+      - devjailed/private-port
+    paths:
+      - "DevJailed/ROM/**"
+      - "DevJailed/TrustStore/**"
+      - ".github/workflows/devjailed-rom-tests.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "DevJailed/ROM/**"
+      - "DevJailed/TrustStore/**"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install test dependency
+        run: python -m pip install cryptography
+      - name: Test ROM tooling
+        run: python -m unittest discover -s DevJailed/ROM/tests -p "test_*.py" -v
+      - name: Test TrustStore tooling
+        run: python -m unittest discover -s DevJailed/TrustStore/tests -p "test_*.py" -v
