@@ -176,10 +176,7 @@ final class BootSigningImportController: NSObject, UIDocumentPickerDelegate {
                 }
                 let defaults = UserDefaults.standard
                 let oldData = defaults.object(forKey: "LCCertificateData")
-                var storageError: NSError?
-                guard NXBootSigningSetCredential(data, pass, &storageError) else {
-                    throw storageError ?? NSError(domain: "org.emexlabs.nyxian.boot-signing", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not securely save the certificate password."])
-                }
+                defaults.set(data, forKey: "LCCertificateData")
                 if !CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication) {
                     if let oldData {
                         defaults.set(oldData, forKey: "LCCertificateData")
@@ -188,6 +185,16 @@ final class BootSigningImportController: NSObject, UIDocumentPickerDelegate {
                     }
                     CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
                     throw NSError(domain: "org.emexlabs.nyxian.boot-signing", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not save the signing certificate. Please try again."])
+                }
+                var storageError: NSError?
+                guard NXBootSigningSetCredential(data, pass, &storageError) else {
+                    if let oldData {
+                        defaults.set(oldData, forKey: "LCCertificateData")
+                    } else {
+                        defaults.removeObject(forKey: "LCCertificateData")
+                    }
+                    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+                    throw storageError ?? NSError(domain: "org.emexlabs.nyxian.boot-signing", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not securely save the certificate password."])
                 }
             } catch {
                 failure = error
