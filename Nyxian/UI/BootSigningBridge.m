@@ -41,11 +41,16 @@ NX_BOOT_ONLY NSData *NXBootSigningProfileData(void)
     return LCUtils.profileData;
 }
 
-NX_BOOT_ONLY void NXBootSigningSetCredential(NSData *data,
-                                             NSString *password)
+NX_BOOT_ONLY BOOL NXBootSigningSetCredential(NSData *data,
+                                              NSString *password,
+                                              NSError **error)
 {
+    if(![LCUtils storeCertificatePasswordSecurely:password error:error])
+    {
+        return NO;
+    }
     LCUtils.certificateData = data;
-    LCUtils.certificatePassword = password;
+    return YES;
 }
 
 #endif /* NX_ROM_BOOTLOADER */
