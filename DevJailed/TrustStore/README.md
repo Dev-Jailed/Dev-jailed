@@ -17,7 +17,7 @@ This creates:
 - ~/.config/devjailed/truststore/root.pub.pem — public root key.
 - Nyxian/LindChain/Utils/NXTrustStoreRootKeys.h — generated public key compiled into the app.
 
-The command refuses to overwrite an existing private root key. The generated header contains only the public key.
+The command refuses to overwrite an existing private root key. The generated header contains only the public key. It also preserves the repository's EPSL 1.1 notice. Changing the root creates a new trust domain: the matching public header must be compiled into every app build that should accept stores signed by that root.
 
 ## 2. Add ROM signing keys
 
@@ -37,6 +37,8 @@ Create DevJailed/TrustStore/truststore.json using this shape. Replace the exampl
     }
 
 A key without roms is trusted for any ROM identifier. If roms is present, it must be a non-empty allowlist. Revocation entries use a 32-byte release digest as hex and may set boot: true to block boot.
+
+The checked-in `truststore.example.json` intentionally has an empty `keys` list. It is a starter template, not a buildable TrustStore: `build` refuses to create a store until at least one real ROM signing public key has been added.
 
 ## 3. Build and verify
 
