@@ -142,7 +142,7 @@ typedef NS_ENUM(NSInteger, NXRecoveryFileOperation) {
 - (instancetype)initWithNibName:(NSString *)nib bundle:(NSBundle *)bundle {
     if((self=[super initWithNibName:nib bundle:bundle])) {
         _mutableItems=[NSMutableArray array]; _pages=[NSMutableArray array]; _logLines=[NSMutableArray array];
-        _headerText=@"Nyxian Recovery"; _instructionsText=@""; _recoveryLogMax=30;
+        _headerText=@"DevJailed Recovery"; _instructionsText=@""; _recoveryLogMax=30;
     }
     return self;
 }
