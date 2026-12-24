@@ -35,6 +35,7 @@ __attribute__((objc_runtime_name("NXBootLCUtils")))
 
 @property (class, nonatomic, readwrite, strong) NSData *certificateData;
 @property (class, nonatomic, readwrite, strong) NSString *certificatePassword;
++ (BOOL)storeCertificatePasswordSecurely:(NSString *)password error:(NSError **)error;
 @property (class, nonatomic, readonly, strong) NSData *profileData;
 
 + (NSProgress *)signAppBundleWithZSign:(NSURL *)path completionHandler:(void (^)(BOOL success, NSError *error))completionHandler;
