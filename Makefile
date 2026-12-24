@@ -1,9 +1,9 @@
 .DEFAULT_GOAL := all
 
 # Configuration
-NXNAME := Nyxian
+NXNAME := DevJailed
 NXVERSION := $(shell awk -F= '/^VERSION/ {gsub(/[ \t]/,"",$$2); print $$2}' Config.xcconfig)
-NXBUNDLE := com.cr4zy.nyxian
+NXBUNDLE := com.devjailed.app
 
 # Helper
 comma := ,
@@ -103,7 +103,7 @@ endif
 
 # Targets
 all: SCHEME := Nyxian
-all: FILE := Nyxian.ipa
+all: FILE := DevJailed.ipa
 all: clean check compile package-app clean
 
 # Dependencies
@@ -127,14 +127,14 @@ compile: Frameworks/CoreCompiler/CoreCompilerSupportLibs
 		-scheme $(SCHEME) \
 		-configuration Release \
 		-destination 'generic/platform=iOS' \
-		-archivePath build/Nyxian.xcarchive \
+		-archivePath build/DevJailed.xcarchive \
 		archive \
 		CODE_SIGN_IDENTITY="" \
 		CODE_SIGNING_REQUIRED=NO \
 		CODE_SIGNING_ALLOWED=NO
 
 package-app:
-	cp -r  build/Nyxian.xcarchive/Products/Applications Payload
+	cp -r  build/DevJailed.xcarchive/Products/Applications Payload
 	-rm $(FILE)
 	zip -r $(FILE) ./Payload
 
@@ -151,22 +151,23 @@ recovery-binpack:
 
 .PHONY: recovery-binpack
 
-# TrustStore (TrustStore/README.md): the ROM release keys the bootloader trusts, signed offline.
-# truststore-root once, then edit TrustStore/truststore.json, raise its version and run truststore;
-# build/truststore/truststore.plist goes to https://emexlabs.org/switzach/truststore/truststore.plist
-TRUSTSTORE_KEY ?= $(HOME)/.config/nyxian/truststore/root.pem
+# DevJailed TrustStore: independently managed ROM release keys, signed offline.
+TRUSTSTORE_KEY ?= $(HOME)/.config/devjailed/truststore/root.pem
+TRUSTSTORE_PUBLIC ?= $(HOME)/.config/devjailed/truststore/root.pub.pem
+TRUSTSTORE_CONFIG ?= DevJailed/TrustStore/truststore.json
+TRUSTSTORE_OUTPUT ?= build/truststore/truststore.plist
 
 truststore-root:
-	python3 -I TrustStore/truststore.py genroot
+	python3 DevJailed/TrustStore/djtrust.py genroot
 
 truststore:
-	python3 -I TrustStore/truststore.py build TrustStore/truststore.json -o build/truststore/truststore.plist --key "$(TRUSTSTORE_KEY)"
-	python3 -I TrustStore/truststore.py verify build/truststore/truststore.plist
+	python3 DevJailed/TrustStore/djtrust.py build "$(TRUSTSTORE_CONFIG)" --key "$(TRUSTSTORE_KEY)" --output "$(TRUSTSTORE_OUTPUT)"
+	python3 DevJailed/TrustStore/djtrust.py verify "$(TRUSTSTORE_OUTPUT)" --public "$(TRUSTSTORE_PUBLIC)"
 
-# the same store shipped inside the app, for a first boot without network
+# Bundle the signed store for first boot without a network dependency.
 truststore-bundle: truststore
 	mkdir -p Shared/TrustStore
-	cp build/truststore/truststore.plist Shared/TrustStore/truststore.plist
+	cp "$(TRUSTSTORE_OUTPUT)" Shared/TrustStore/truststore.plist
 
 .PHONY: truststore-root truststore truststore-bundle
 
