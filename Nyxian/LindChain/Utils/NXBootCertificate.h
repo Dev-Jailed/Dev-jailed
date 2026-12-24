@@ -31,7 +31,7 @@ NSData * _Nullable NXBootValidateSigningIdentity(NSData *pkcs12, NSString *passw
 NSData * _Nullable NXBootSigningCertificateData(void);
 NSString * _Nullable NXBootSigningCertificatePassword(void);
 NSData * _Nullable NXBootSigningProfileData(void);
-void NXBootSigningSetCredential(NSData *data, NSString *password);
+BOOL NXBootSigningSetCredential(NSData *data, NSString *password, NSError **error);
 
 NS_ASSUME_NONNULL_END
 
