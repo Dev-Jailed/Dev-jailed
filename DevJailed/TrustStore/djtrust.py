@@ -96,8 +96,13 @@ def command_genroot(args) -> None:
     finally:
         os.umask(old_umask)
     public = raw_public_key(key.public_key())
+    public_path = private_path.with_name("root.pub.pem")
+    public_path.write_bytes(key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    ))
     write_root_header(public, header_path)
     print(f"Private root key: {private_path} (KEEP OFFLINE; NEVER COMMIT)")
+    print(f"Public root key: {public_path}")
     print(f"Compiled public root: {header_path}")
     print(f"Root key ID: {hashlib.sha256(public).hexdigest()}")
 
