@@ -2154,7 +2154,7 @@ func recoveryShowMenu(recoveryController: NXRecoveryViewController) {
         NXRecoveryItem(title: "Unflash ROM") { c in
             if let c { recoveryShowUnflash(recoveryController: c) }
         },
-        NXRecoveryItem(title: "Nyxian Files") { c in
+        NXRecoveryItem(title: "DevJailed Files") { c in
             c?.enterFileManager(atPath: NSHomeDirectory(), root: NSHomeDirectory(), onBack: { c in
                 if let c { recoveryShowMenu(recoveryController: c) }
             })
