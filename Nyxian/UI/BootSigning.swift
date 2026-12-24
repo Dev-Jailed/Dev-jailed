@@ -176,18 +176,15 @@ final class BootSigningImportController: NSObject, UIDocumentPickerDelegate {
                 }
                 let defaults = UserDefaults.standard
                 let oldData = defaults.object(forKey: "LCCertificateData")
-                let oldPassword = defaults.object(forKey: "LCCertificatePassword")
-                NXBootSigningSetCredential(data, pass)
+                var storageError: NSError?
+                guard NXBootSigningSetCredential(data, pass, &storageError) else {
+                    throw storageError ?? NSError(domain: "org.emexlabs.nyxian.boot-signing", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not securely save the certificate password."])
+                }
                 if !CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication) {
                     if let oldData {
                         defaults.set(oldData, forKey: "LCCertificateData")
                     } else {
                         defaults.removeObject(forKey: "LCCertificateData")
-                    }
-                    if let oldPassword {
-                        defaults.set(oldPassword, forKey: "LCCertificatePassword")
-                    } else {
-                        defaults.removeObject(forKey: "LCCertificatePassword")
                     }
                     CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
                     throw NSError(domain: "org.emexlabs.nyxian.boot-signing", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not save the signing certificate. Please try again."])
