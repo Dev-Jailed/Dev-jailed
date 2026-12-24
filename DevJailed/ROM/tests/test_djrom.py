@@ -35,6 +35,11 @@ class ROMManifestTests(unittest.TestCase):
         manifest["NXRomExecutable"] = "../outside"
         self.assertTrue(djrom.validate_manifest(manifest))
 
+    def test_rejects_backslash_path(self):
+        manifest = valid_manifest()
+        manifest["NXRomExecutable"] = "bin\\\\rom-init"
+        self.assertTrue(djrom.validate_manifest(manifest))
+
     def test_rejects_missing_executable(self):
         self.assertTrue(djrom.validate_manifest(valid_manifest(), set()))
 
