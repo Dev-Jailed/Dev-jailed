@@ -33,10 +33,10 @@ def valid_identifier(value: object) -> bool:
 
 
 def safe_relative_path(value: object) -> bool:
-    if not isinstance(value, str) or not value or "\\" in value:
+    if not isinstance(value, str) or not value or "\\\\" in value or value.startswith("/"):
         return False
-    path = PurePosixPath(value)
-    return not path.is_absolute() and all(part not in ("", ".", "..") for part in path.parts)
+    parts = value.split("/")
+    return all(part not in ("", ".", "..") for part in parts)
 
 
 def validate_manifest(manifest: object, available_paths: set[str] | None = None) -> list[str]:
@@ -58,6 +58,15 @@ def validate_manifest(manifest: object, available_paths: set[str] | None = None)
     security = manifest.get("NXRomSecurityVersion")
     if type(security) is not int or not 1 <= security < (1 << 63):
         errors.append("NXRomSecurityVersion must be a positive integer")
+
+    minimum_abi = manifest.get("NXRomMinimumLiveProcessABI", 0)
+    if type(minimum_abi) is not int or not 0 <= minimum_abi <= 0xFFFFFFFF:
+        errors.append("NXRomMinimumLiveProcessABI must be a nonnegative 32-bit integer")
+
+    for key in ("NXRomMaximumNyxianVersion", "NXRomInstaller", "NXRomUninstaller"):
+        value = manifest.get(key)
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            errors.append(f"{key} must be a non-empty string when present")
 
     executable = manifest.get("NXRomExecutable")
     if isinstance(executable, str):
@@ -84,19 +93,33 @@ def zip_manifest(archive_path: Path) -> tuple[dict, set[str]]:
             if bad is not None:
                 raise ManifestError(f"ZIP CRC check failed at {bad}")
             names = [name for name in archive.namelist() if name and not name.startswith("__MACOSX/")]
+            if not names:
+                raise ManifestError("ROM ZIP is empty")
             tops = {name.split("/", 1)[0] for name in names}
             if len(tops) != 1:
                 raise ManifestError("ROM ZIP must contain exactly one top-level directory")
             top = next(iter(tops))
+            if not safe_relative_path(top):
+                raise ManifestError("ROM ZIP has an unsafe top-level directory name")
+            seen: set[str] = set()
+            paths: set[str] = set()
+            for name in names:
+                if not name.startswith(top + "/"):
+                    raise ManifestError(f"ZIP entry is outside the ROM directory: {name}")
+                relative = name[len(top) + 1:].rstrip("/")
+                if not relative:
+                    continue
+                if not safe_relative_path(relative):
+                    raise ManifestError(f"unsafe path in ROM ZIP: {name}")
+                if relative in seen:
+                    raise ManifestError(f"duplicate path in ROM ZIP: {name}")
+                seen.add(relative)
+                if not name.endswith("/"):
+                    paths.add(relative)
             manifest_name = f"{top}/manifest.plist"
             if manifest_name not in names:
                 raise ManifestError(f"{manifest_name} is missing")
             raw = plistlib.loads(archive.read(manifest_name))
-            paths = {
-                name[len(top) + 1:]
-                for name in names
-                if name.startswith(top + "/") and not name.endswith("/")
-            }
             return raw, paths
     except (OSError, zipfile.BadZipFile, plistlib.InvalidFileException) as exc:
         raise ManifestError(str(exc)) from exc
