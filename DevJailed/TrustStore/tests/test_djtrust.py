@@ -67,7 +67,7 @@ class TrustStoreTests(unittest.TestCase):
         config = {
             "version": 1,
             "keys": [{"name": "ROM", "publicKey": djtrust.raw_public_key(rom_key.public_key()).hex()}],
-            "tss": [{"name": "bad", "publicKey": (b"\\x04" + bytes(64)).hex()}],
+            "tss": [{"name": "bad", "publicKey": (bytes([4]) + bytes(64)).hex()}],
         }
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "store.json"
