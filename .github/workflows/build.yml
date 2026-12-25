@@ -33,7 +33,8 @@ jobs:
         run: |
           set -e
 
-          # Packages we desperately need
+          # Prevent the preinstalled OpenSSL 1.1 keg from blocking OpenSSL 3.
+          brew unlink openssl@1.1 || true
           brew install ldid dpkg libarchive
 
       - name: Setup
