@@ -8,6 +8,15 @@ on:
     branches:
       - '**'
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner to use
+        type: choice
+        options:
+          - rig
+          - github
+        default: rig
+        required: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -16,13 +25,26 @@ concurrency:
 jobs:
   build:
     name: Build and Package
-    runs-on: macos-26
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner == 'github' && 'macos-26' || 'rig-dev' }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Check macOS runner architecture
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.runner != 'github' }}
+        run: |
+          set -e
+          echo "Runner: $(uname -a)"
+          echo "Architecture: $(uname -m)"
+          test "$(uname -m)" = "arm64" || {
+            echo "::error::Rig runner must be Apple Silicon (arm64); refusing to build with an incompatible host architecture."
+            exit 1
+          }
+          sw_vers
+          xcodebuild -version
 
       - name: Extract version
         run: |
@@ -32,8 +54,6 @@ jobs:
       - name: Install Dependencies
         run: |
           set -e
-
-          # Remove the stale OpenSSL 1.1 executable link left by the Intel runner image.
           brew unlink openssl@1.1 || true
           rm -f /usr/local/bin/openssl
           brew install ldid dpkg libarchive
@@ -46,7 +66,6 @@ jobs:
         timeout-minutes: 360
         run: |
           set -e
-
           CHECK_DEPS=0 make all
 
       - name: Upload DevJailed
