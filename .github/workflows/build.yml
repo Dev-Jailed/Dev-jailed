@@ -33,8 +33,9 @@ jobs:
         run: |
           set -e
 
-          # Prevent the preinstalled OpenSSL 1.1 keg from blocking OpenSSL 3.
+          # Remove the stale OpenSSL 1.1 executable link left by the Intel runner image.
           brew unlink openssl@1.1 || true
+          rm -f /usr/local/bin/openssl
           brew install ldid dpkg libarchive
 
       - name: Setup
