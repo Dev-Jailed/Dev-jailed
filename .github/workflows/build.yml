@@ -8,15 +8,6 @@ on:
     branches:
       - '**'
   workflow_dispatch:
-    inputs:
-      runner:
-        description: Runner to use
-        type: choice
-        options:
-          - rig
-          - github
-        default: rig
-        required: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -25,7 +16,7 @@ concurrency:
 jobs:
   build:
     name: Build and Package
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner == 'github' && 'macos-26' || 'rig-dev' }}
+    runs-on: macos-26
 
     steps:
       - name: Checkout repository
@@ -33,14 +24,13 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Check macOS runner architecture
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.runner != 'github' }}
+      - name: Verify Apple Silicon macOS runner
         run: |
           set -e
           echo "Runner: $(uname -a)"
           echo "Architecture: $(uname -m)"
           test "$(uname -m)" = "arm64" || {
-            echo "::error::Rig runner must be Apple Silicon (arm64); refusing to build with an incompatible host architecture."
+            echo "::error::Expected an Apple Silicon arm64 runner."
             exit 1
           }
           sw_vers
